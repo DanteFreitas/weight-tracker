@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Weight Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1f3a5f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Weight">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/msal-browser.min.js"></script>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Weight Tracker</h1>
+    <button id="syncPill" class="pill" type="button" title="Sync status">…</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="insert" aria-selected="true">Insert</button>
+    <button role="tab" data-tab="data" aria-selected="false">Data</button>
+    <button role="tab" data-tab="graph" aria-selected="false">Graph</button>
+  </nav>
+
+  <main>
+    <!-- ─────────────── INSERT ─────────────── -->
+    <section id="tab-insert" class="tab">
+      <form id="entryForm" class="card" novalidate autocomplete="off">
+        <h2>New entry</h2>
+        <div class="fields"></div>
+        <div class="actions">
+          <button type="submit" class="btn primary">Submit</button>
+          <button type="button" id="undoBtn" class="btn">Undo last entry</button>
+        </div>
+      </form>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <form id="settingsForm" class="grid2" novalidate>
+          <label>Height <span class="unit-in"><input name="heightCm" inputmode="decimal"><i>cm</i></span></label>
+          <label>Goal weight <span class="unit-in"><input name="goalKg" inputmode="decimal"><i>kg</i></span></label>
+          <label>Milestone every <span class="unit-in"><input name="milestoneStep" inputmode="decimal"><i>kg</i></span></label>
+          <label>Trend smoothing <span class="unit-in"><input name="smoothingPct" inputmode="decimal"><i>%</i></span></label>
+          <label>Restart trend after <span class="unit-in"><input name="gapDays" inputmode="numeric"><i>days</i></span></label>
+        </form>
+        <p class="hint">Smoothing: how far the trend moves toward each new weigh-in per day (10% is the classic value; lower = smoother).
+          The trend restarts when there is a longer gap than this between weigh-ins.</p>
+
+        <h3>Account &amp; data</h3>
+        <p id="accountLine" class="hint"></p>
+        <div class="actions wrap">
+          <button type="button" id="signInBtn" class="btn primary">Sign in with Microsoft</button>
+          <button type="button" id="signOutBtn" class="btn">Sign out</button>
+          <label class="btn" for="importFile">Import CSV</label>
+          <input type="file" id="importFile" accept=".csv,text/csv,text/plain" hidden>
+          <button type="button" id="exportBtn" class="btn">Export CSV</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────── DATA ─────────────── -->
+    <section id="tab-data" class="tab" hidden>
+      <div class="card">
+        <div class="row-between">
+          <h2>All entries <span id="dataCount" class="muted"></span></h2>
+        </div>
+        <div class="table-wrap"><table id="dataTable" class="table"></table></div>
+        <p class="hint"><span class="dot-pending"></span> = saved on this device, waiting to sync.</p>
+      </div>
+    </section>
+
+    <!-- ─────────────── GRAPH ─────────────── -->
+    <section id="tab-graph" class="tab" hidden>
+      <div class="card filters">
+        <div class="seg" id="rangeSeg">
+          <button data-range="30d">30 d</button><button data-range="90d">90 d</button><button data-range="180d">6 mo</button>
+          <button data-range="365d">1 yr</button><button data-range="all">All</button><button data-range="custom">Custom</button>
+        </div>
+        <div id="customRange" class="custom-range" hidden>
+          <label>From <input type="date" id="rangeStart"></label>
+          <label>To <input type="date" id="rangeEnd"></label>
+        </div>
+      </div>
+
+      <div id="statsGrid" class="stats"></div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2>Weight</h2>
+          <label class="check"><input type="checkbox" id="linearToggle"> Straight trend line</label>
+        </div>
+        <div class="chart-box tall"><canvas id="weightChart" aria-label="Weight over time chart" role="img"></canvas></div>
+        <p id="weightEmpty" class="empty" hidden>No weigh-ins in this date range.</p>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2>Measurements <span class="muted">(cm)</span></h2>
+          <div id="measChecks" class="checks"></div>
+        </div>
+        <div class="chart-box"><canvas id="measChart" aria-label="Body measurements chart" role="img"></canvas></div>
+        <p id="measEmpty" class="empty" hidden>No measurements in this date range yet. Add waist, hips or biceps on the Insert tab.</p>
+      </div>
+
+      <div class="card">
+        <h2>Body fat <span class="muted">(%)</span></h2>
+        <div class="chart-box short"><canvas id="fatChart" aria-label="Body fat chart" role="img"></canvas></div>
+        <p id="fatEmpty" class="empty" hidden>No body-fat readings in this date range yet.</p>
+      </div>
+
+      <div class="card">
+        <h2>Weekly summary</h2>
+        <div class="table-wrap"><table id="weeklyTable" class="table"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <template id="entryFieldsTpl">
+    <label class="full">Date &amp; time <input type="datetime-local" name="ts" required></label>
+    <label class="full big">Weight <span class="unit-in"><input name="weight" inputmode="decimal" placeholder="e.g. 69.4"><i>kg</i></span></label>
+    <div class="grid2">
+      <label>Waist <span class="unit-in"><input name="waist" inputmode="decimal"><i>cm</i></span></label>
+      <label>Hips <span class="unit-in"><input name="hips" inputmode="decimal"><i>cm</i></span></label>
+      <label>Biceps left <span class="unit-in"><input name="bicepsL" inputmode="decimal"><i>cm</i></span></label>
+      <label>Biceps right <span class="unit-in"><input name="bicepsR" inputmode="decimal"><i>cm</i></span></label>
+      <label>Body fat <span class="unit-in"><input name="fat" inputmode="decimal"><i>%</i></span></label>
+      <div class="lbl">Workout
+        <div class="seg small" role="radiogroup">
+          <label><input type="radio" name="workout" value="no" checked><span>No</span></label>
+          <label><input type="radio" name="workout" value="yes"><span>Yes</span></label>
+        </div>
+      </div>
+    </div>
+    <label class="full">Notes <input name="notes" maxlength="200"></label>
+    <p class="form-error" hidden></p>
+  </template>
+
+  <dialog id="editDialog">
+    <form id="editForm" method="dialog" novalidate autocomplete="off">
+      <h2>Edit entry</h2>
+      <div class="fields"></div>
+      <div class="actions">
+        <button type="submit" class="btn primary" value="save">Save</button>
+        <button type="button" class="btn danger" id="editDelete">Delete</button>
+        <button type="button" class="btn" id="editCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog">
+    <form method="dialog">
+      <p id="confirmText"></p>
+      <div class="actions">
+        <button class="btn primary" value="ok" id="confirmOk">OK</button>
+        <button class="btn" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
