@@ -6,7 +6,7 @@
 //  While it is empty, the app runs in local-only mode (no OneDrive sync).
 // ─────────────────────────────────────────────────────────────────────────────
 export const CONFIG = {
-  clientId: "",
+  clientId: "f73609a1-aa97-47f7-a957-b7c66db9c7f2",
 
   // No need to change anything below.
   authority: "https://login.microsoftonline.com/consumers", // personal Microsoft accounts
