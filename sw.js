@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app's own files so it opens without internet.
 // Your weight data is NOT cached here (it lives in OneDrive + this browser's storage).
-const CACHE = "wt-v1";
+const CACHE = "wt-v2";
 const ASSETS = [
   "./", "index.html", "css/style.css", "manifest.webmanifest",
   "js/app.js", "js/core.js", "js/store.js", "js/config.js",

@@ -51,9 +51,12 @@
           <label>Milestone every <span class="unit-in"><input name="milestoneStep" inputmode="decimal"><i>kg</i></span></label>
           <label>Trend smoothing <span class="unit-in"><input name="smoothingPct" inputmode="decimal"><i>%</i></span></label>
           <label>Restart trend after <span class="unit-in"><input name="gapDays" inputmode="numeric"><i>days</i></span></label>
+          <label>Tape body-fat formula
+            <select name="sex"><option value="male">Men</option><option value="female">Women</option></select></label>
         </form>
         <p class="hint">Smoothing: how far the trend moves toward each new weigh-in per day (10% is the classic value; lower = smoother).
-          The trend restarts when there is a longer gap than this between weigh-ins.</p>
+          The trend restarts when there is a longer gap than this between weigh-ins.
+          Tape body fat uses the US Navy formula (waist + neck + height; women also hips), measured at the navel.</p>
 
         <h3>Account &amp; data</h3>
         <p id="accountLine" class="hint"></p>
@@ -112,9 +115,9 @@
       </div>
 
       <div class="card">
-        <h2>Body fat <span class="muted">(%)</span></h2>
-        <div class="chart-box short"><canvas id="fatChart" aria-label="Body fat chart" role="img"></canvas></div>
-        <p id="fatEmpty" class="empty" hidden>No body-fat readings in this date range yet.</p>
+        <h2>Body fat <span class="muted">(%) · gym scale, home scale and tape estimate</span></h2>
+        <div class="chart-box"><canvas id="fatChart" aria-label="Body fat chart" role="img"></canvas></div>
+        <p id="fatEmpty" class="empty" hidden>No body-fat readings in this date range yet. The tape estimate needs a waist and a neck measurement.</p>
       </div>
 
       <div class="card">
@@ -130,9 +133,11 @@
     <div class="grid2">
       <label>Waist <span class="unit-in"><input name="waist" inputmode="decimal"><i>cm</i></span></label>
       <label>Hips <span class="unit-in"><input name="hips" inputmode="decimal"><i>cm</i></span></label>
+      <label>Neck <span class="unit-in"><input name="neck" inputmode="decimal"><i>cm</i></span></label>
       <label>Biceps left <span class="unit-in"><input name="bicepsL" inputmode="decimal"><i>cm</i></span></label>
       <label>Biceps right <span class="unit-in"><input name="bicepsR" inputmode="decimal"><i>cm</i></span></label>
-      <label>Body fat <span class="unit-in"><input name="fat" inputmode="decimal"><i>%</i></span></label>
+      <label>Body fat · gym <span class="unit-in"><input name="fatGym" inputmode="decimal"><i>%</i></span></label>
+      <label>Body fat · home <span class="unit-in"><input name="fatHome" inputmode="decimal"><i>%</i></span></label>
       <div class="lbl">Workout
         <div class="seg small" role="radiogroup">
           <label><input type="radio" name="workout" value="no" checked><span>No</span></label>

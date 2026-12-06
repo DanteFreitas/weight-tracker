@@ -91,6 +91,11 @@ Open the same address on each device and sign in once:
 - **Graph:** pick the date range at the top (default 90 days, or *Custom* with your own start/end dates).
   The weight chart shows weigh-ins (dots), the smoothed trend (line), your goal and 1 kg milestones;
   tick *Straight trend line* to add a linear fit for the visible range.
+- **Body fat:** there are two fields, *gym* (your gym scale) and *home* (your home scale). The app also
+  calculates a **tape estimate** (US Navy formula) from your waist, neck and height, plus your
+  **waist-to-height ratio** (below 0.5 is the usual healthy cut-off). Measure your waist at the navel and
+  your neck just below the Adam's apple. Neck changes slowly, so the app reuses your latest neck
+  measurement. The Graph tab shows all three body-fat sources on one chart, so you can compare them.
 - **No internet?** Entries are kept on the device and upload automatically when you're back online.
 - **Signed out after a while?** Microsoft limits how long a web app stays signed in. Tap the
   **Sign in** pill; nothing you entered meanwhile is lost.
@@ -117,3 +122,9 @@ Open the same address on each device and sign in once:
 | “unauthorized_client” or wrong account type | In the app registration → **Authentication**, the account type must include personal Microsoft accounts. |
 | Pill says **Local only** | `clientId` is still empty, or the page was loaded before you committed it — reload. |
 | Changes to the app don't show up | Close and reopen the app (it updates in the background); on iPad you may need to remove and re-add it from the home screen. |
+
+## Updating the app
+
+Upload the new files to the repository the same way as in step 3 (drag them in and **Commit changes**).
+Files with the same name are replaced. **Don't replace `js/config.js`**, since it holds your app ID.
+Then close and reopen the app on each device (on iPad, you may need to do it twice).

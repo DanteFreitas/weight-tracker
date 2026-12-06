@@ -6,7 +6,7 @@
   --danger: #c62828; --ok: #008a17; --warn: #b26a00;
   /* chart roles */
   --c-weighin: #257de0; --c-trend: #1f3a5f; --c-goal: #008a17; --c-linear: #f47230; --c-mile: #9aa3ad;
-  --c-s1: #257de0; --c-s2: #f47230; --c-s3: #00b894; --c-s4: #f2a600; --c-fat: #6a4ce2;
+  --c-s1: #257de0; --c-s2: #f47230; --c-s3: #00b894; --c-s4: #f2a600; --c-s5: #ee7fac; --c-fat: #6a4ce2;
   --grid: #e9edf2;
   --radius: 14px;
 }
@@ -17,7 +17,7 @@
     --text: #efefef; --text-2: #9ca3ab; --brand: #8fb6e8; --accent: #338ced;
     --danger: #ef6b6b; --ok: #0aac23; --warn: #d28e05;
     --c-weighin: #338ced; --c-trend: #a9cbf5; --c-goal: #0aac23; --c-linear: #e76624; --c-mile: #6b737c;
-    --c-s1: #338ced; --c-s2: #e76624; --c-s3: #00a888; --c-s4: #d28e05; --c-fat: #9887ef;
+    --c-s1: #338ced; --c-s2: #e76624; --c-s3: #00a888; --c-s4: #d28e05; --c-s5: #e24d8b; --c-fat: #9887ef;
     --grid: #2a2e33;
   }
 }
@@ -51,7 +51,7 @@ label, .lbl { display: flex; flex-direction: column; gap: .3rem; font-size: .82r
 .full { margin-bottom: .8rem; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: .8rem; }
 @media (min-width: 700px) { #entryForm .grid2, #editForm .grid2 { grid-template-columns: repeat(3, 1fr); } #settingsForm.grid2 { grid-template-columns: repeat(3, 1fr); } }
-input:not([type=radio]):not([type=checkbox]) { width: 100%; font: inherit; color: var(--text); background: var(--surface-2);
+input:not([type=radio]):not([type=checkbox]), select { width: 100%; font: inherit; color: var(--text); background: var(--surface-2);
   border: 1px solid var(--border); border-radius: 10px; padding: .6rem .7rem; min-height: 44px; }
 input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 input[aria-invalid="true"] { border-color: var(--danger); }
@@ -111,6 +111,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .table th { text-align: right; color: var(--text-2); font-weight: 600; font-size: .75rem; padding: .45rem .5rem; border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
 .table td { text-align: right; padding: .45rem .5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .table th:first-child, .table td:first-child { text-align: left; }
+.table td.muted { color: var(--text-2); }
 .table td.notes { text-align: left; white-space: normal; min-width: 8rem; color: var(--text-2); }
 .table td.act { padding: .2rem; }
 .icon-btn { border: 0; background: none; color: var(--text-2); font-size: 1rem; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; }

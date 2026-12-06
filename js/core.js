@@ -5,24 +5,28 @@ export const FIELDS = [
   ["weight", "weight_kg", "Weight", "kg"],
   ["waist", "waist_cm", "Waist", "cm"],
   ["hips", "hips_cm", "Hips", "cm"],
+  ["neck", "neck_cm", "Neck", "cm"],
   ["bicepsL", "biceps_left_cm", "Biceps L", "cm"],
   ["bicepsR", "biceps_right_cm", "Biceps R", "cm"],
-  ["fat", "fat_pct", "Fat", "%"],
+  ["fatGym", "fat_gym_pct", "Body fat (gym)", "%"],
+  ["fatHome", "fat_home_pct", "Body fat (home)", "%"],
 ];
-export const MEASURES = ["waist", "hips", "bicepsL", "bicepsR"];
+export const MEASURES = ["waist", "hips", "neck", "bicepsL", "bicepsR"];
+export const FAT_SOURCES = ["fatGym", "fatHome", "fatTape"];
 const HEADER = ["timestamp", ...FIELDS.map(f => f[1]), "workout", "notes", "id"];
 
 export const DEFAULT_SETTINGS = {
   heightCm: 185,
   goalKg: 66,
   milestoneStep: 1,
+  sex: "male",           // for the tape (US Navy) body-fat formula
   smoothingPct: 10,
   gapDays: 14,
   showLinear: false,
   range: "90d",          // 30d | 90d | 180d | 365d | all | custom
   rangeStart: "",        // YYYY-MM-DD (custom)
   rangeEnd: "",
-  measShow: { waist: true, hips: true, bicepsL: true, bicepsR: true },
+  measShow: { waist: true, hips: true, neck: true, bicepsL: true, bicepsR: true },
   updatedAt: 0,
 };
 
@@ -104,10 +108,11 @@ function splitCSV(text, delim) {
 const ALIASES = {
   timestamp: ["timestamp", "date", "datetime", "date_time", "time"],
   weight: ["weight_kg", "weight", "poids"],
-  waist: ["waist_cm", "waist"], hips: ["hips_cm", "hips", "hip"],
+  waist: ["waist_cm", "waist"], hips: ["hips_cm", "hips", "hip"], neck: ["neck_cm", "neck"],
   bicepsL: ["biceps_left_cm", "biceps_l", "biceps_left", "bicepsl"],
   bicepsR: ["biceps_right_cm", "biceps_r", "biceps_right", "bicepsr"],
-  fat: ["fat_pct", "fat", "fat%", "body_fat", "bodyfat"],
+  fatGym: ["fat_gym_pct", "fat_pct", "fat", "fat%", "body_fat", "bodyfat"],   // old single fat column = gym scale
+  fatHome: ["fat_home_pct", "fat_home"],
   workout: ["workout"], notes: ["notes", "note"], id: ["id"],
 };
 
@@ -214,6 +219,38 @@ export function linearFit(points) { // points: [{x,y}]
   return { slope, intercept: (sy - slope * sx) / n };
 }
 
+// ---------- tape measurements ----------
+/** US Navy circumference formula (inches inside). Returns body fat % or null. */
+export function navyBodyFat({ waist, neck, hips }, heightCm, sex = "male") {
+  const inch = v => v / 2.54;
+  if (!waist || !neck || !heightCm) return null;
+  let bf;
+  if (sex === "female") {
+    if (!hips || waist + hips - neck <= 0) return null;
+    bf = 163.205 * Math.log10(inch(waist + hips - neck)) - 97.684 * Math.log10(inch(heightCm)) - 78.387;
+  } else {
+    if (waist - neck <= 0) return null;
+    bf = 86.010 * Math.log10(inch(waist - neck)) - 70.041 * Math.log10(inch(heightCm)) + 36.76;
+  }
+  return Number.isFinite(bf) && bf > 0 && bf < 75 ? bf : null;
+}
+/** Adds derived fields to each entry: fatTape (needs waist on the entry; neck and hips carried
+ *  forward from the latest earlier measurement, since they change slowly) and whtr. */
+export function withDerived(entries, settings) {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  let neck = null, hips = null;
+  return sortEntries(entries).map(e => {
+    if (e.neck != null) neck = e.neck;
+    if (e.hips != null) hips = e.hips;
+    const d = { ...e, fatTape: null, whtr: null };
+    if (e.waist != null) {
+      d.fatTape = navyBodyFat({ waist: e.waist, neck, hips }, s.heightCm, s.sex);
+      d.whtr = s.heightCm ? e.waist / s.heightCm : null;
+    }
+    return d;
+  });
+}
+
 // ---------- stats ----------
 export function bmiCategory(b) {
   if (b === null || !Number.isFinite(b)) return "";
@@ -254,6 +291,10 @@ export function computeStats(entries, settings, now = new Date()) {
   let lo = tr[0], hi = tr[0];
   for (const p of tr) { if (p.w < lo.w) lo = p; if (p.w > hi.w) hi = p; }
   res.lowest = lo; res.highest = hi;
+  const der = withDerived(entries, s);
+  const lastOf = k => { for (let i = der.length - 1; i >= 0; i--) if (der[i][k] != null) return { v: der[i][k], t: tsToDate(der[i].ts).getTime() }; return null; };
+  res.whtr = lastOf("whtr");
+  res.fat = { fatGym: lastOf("fatGym"), fatHome: lastOf("fatHome"), fatTape: lastOf("fatTape") };
   const wk = startOfWeek(now).getTime(), mo = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const days = set => new Set(entries.filter(e => e.workout === true && tsToDate(e.ts).getTime() >= set).map(e => e.ts.slice(0, 10))).size;
   res.workoutsWeek = days(wk); res.workoutsMonth = days(mo);
@@ -269,7 +310,7 @@ export function weeklySummary(entries) {
     const w = weeks.get(k);
     if (e.weight !== null && e.weight !== undefined) w.weights.push(e.weight);
     if (e.workout === true) w.workoutDays.add(e.ts.slice(0, 10));
-    for (const m of [...MEASURES, "fat"]) if (e[m] !== null && e[m] !== undefined) w.latest[m] = e[m];
+    for (const m of [...MEASURES, "fatGym", "fatHome", "fatTape"]) if (e[m] !== null && e[m] !== undefined) w.latest[m] = e[m];
   }
   const list = [...weeks.values()].sort((a, b) => a.week < b.week ? -1 : 1);
   let prevAvg = null;

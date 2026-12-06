@@ -1,6 +1,6 @@
 import { CONFIG } from "./config.js";
 import {
-  FIELDS, MEASURES, toTs, tsToDate, parseNum, fmt, newId, parseCSV, toCSV, hasContent,
+  FIELDS, MEASURES, FAT_SOURCES, withDerived, toTs, tsToDate, parseNum, fmt, newId, parseCSV, toCSV, hasContent,
   computeTrend, computeStats, weeklySummary, resolveRange, linearFit,
 } from "./core.js";
 import { Auth, Store } from "./store.js";
@@ -20,9 +20,11 @@ function dirClass(ch) {
   const wantDown = !(Number.isFinite(g) && cur !== undefined && g > cur);
   return (ch < 0) === wantDown ? "down" : "up";
 }
-const LIMITS = { weight: [20, 400], waist: [20, 300], hips: [20, 300], bicepsL: [5, 100], bicepsR: [5, 100], fat: [1, 80] };
-const MEAS_LABEL = { waist: "Waist", hips: "Hips", bicepsL: "Biceps L", bicepsR: "Biceps R" };
-const MEAS_COLOR = { waist: "--c-s1", hips: "--c-s2", bicepsL: "--c-s3", bicepsR: "--c-s4" };
+const LIMITS = { weight: [20, 400], waist: [20, 300], hips: [20, 300], neck: [15, 80], bicepsL: [5, 100], bicepsR: [5, 100], fatGym: [1, 80], fatHome: [1, 80] };
+const MEAS_LABEL = { waist: "Waist", hips: "Hips", neck: "Neck", bicepsL: "Biceps L", bicepsR: "Biceps R" };
+const MEAS_COLOR = { waist: "--c-s1", hips: "--c-s2", neck: "--c-s5", bicepsL: "--c-s3", bicepsR: "--c-s4" };
+const FAT_LABEL = { fatGym: "Gym scale", fatHome: "Home scale", fatTape: "Tape (Navy)" };
+const FAT_COLOR = { fatGym: "--c-s1", fatHome: "--c-s2", fatTape: "--c-s3" };
 
 const auth = new Auth();
 const store = new Store(auth);
@@ -95,7 +97,9 @@ function setupInsert() {
   const sf = $("#settingsForm");
   const validators = { heightCm: [100, 250], goalKg: [30, 300], milestoneStep: [0, 20], smoothingPct: [1, 100], gapDays: [1, 365] };
   sf.addEventListener("change", ev => {
-    const i = ev.target; const v = parseNum(i.value); const [lo, hi] = validators[i.name];
+    const i = ev.target;
+    if (i.name === "sex") { store.setSettings({ sex: i.value }); toast("Setting saved"); return; }
+    const v = parseNum(i.value); const [lo, hi] = validators[i.name];
     if (v === null || v < lo || v > hi) { i.setAttribute("aria-invalid", "true"); toast(`Use a value between ${lo} and ${hi}.`); return; }
     i.removeAttribute("aria-invalid");
     store.setSettings({ [i.name]: v }); toast("Setting saved");
@@ -130,6 +134,7 @@ function renderSettings() {
   for (const k of ["heightCm", "goalKg", "milestoneStep", "smoothingPct", "gapDays"]) {
     if (document.activeElement !== sf.elements[k]) sf.elements[k].value = s[k];
   }
+  sf.elements.sex.value = s.sex || "male";
   const acc = auth.account;
   $("#signInBtn").hidden = !auth.enabled || (!!acc && !auth.needsInteraction);
   $("#signInBtn").textContent = auth.needsInteraction ? "Sign in again" : "Sign in with Microsoft";
@@ -162,11 +167,11 @@ $("#syncPill").addEventListener("click", () => {
 
 // ───────────────────────── data tab ─────────────────────────
 function renderData() {
-  const entries = store.entries;
+  const entries = withDerived(store.entries, store.settings);
   const trend = new Map(computeTrend(entries, store.settings).map(p => [p.id, p.trend]));
   const pendingIds = new Set(store.pending.map(o => o.type === "upsert" ? o.entry.id : o.id));
   $("#dataCount").textContent = `(${entries.length})`;
-  const head = `<thead><tr><th>Date</th><th>Weight</th><th>Trend</th><th>Change</th><th>Waist</th><th>Hips</th><th>Biceps L</th><th>Biceps R</th><th>Fat %</th><th>Workout</th><th>Notes</th><th></th></tr></thead>`;
+  const head = `<thead><tr><th>Date</th><th>Weight</th><th>Trend</th><th>Change</th><th>Waist</th><th>Hips</th><th>Neck</th><th>Biceps L</th><th>Biceps R</th><th>Fat gym</th><th>Fat home</th><th title="US Navy tape estimate">Fat tape</th><th>Waist/ht</th><th>Workout</th><th>Notes</th><th></th></tr></thead>`;
   let prevW = null; const rows = [];
   for (const e of entries) {
     const ch = e.weight !== null && prevW !== null ? e.weight - prevW : null;
@@ -174,12 +179,12 @@ function renderData() {
       <td>${pendingIds.has(e.id) ? '<span class="dot-pending" title="Not synced yet"></span>' : ""}${esc(fDateTime(e.ts))}</td>
       <td><b>${fmt(e.weight)}</b></td><td>${trend.has(e.id) ? fmt(trend.get(e.id), 2) : ""}</td>
       <td class="${dirClass(ch)}">${ch === null ? "" : signed(ch)}</td>
-      ${MEASURES.map(m => `<td>${fmt(e[m])}</td>`).join("")}<td>${fmt(e.fat)}</td>
+      ${MEASURES.map(m => `<td>${fmt(e[m])}</td>`).join("")}<td>${fmt(e.fatGym)}</td><td>${fmt(e.fatHome)}</td><td class="muted">${fmt(e.fatTape)}</td><td>${fmt(e.whtr, 2)}</td>
       <td>${e.workout === true ? "Yes" : e.workout === false ? "No" : ""}</td><td class="notes">${esc(e.notes)}</td>
       <td class="act"><button class="icon-btn" data-edit="${esc(e.id)}" title="Edit" aria-label="Edit entry">✎</button></td></tr>`);
     if (e.weight !== null) prevW = e.weight;
   }
-  $("#dataTable").innerHTML = head + "<tbody>" + (rows.reverse().join("") || `<tr><td colspan="12" class="empty">No entries yet.</td></tr>`) + "</tbody>";
+  $("#dataTable").innerHTML = head + "<tbody>" + (rows.reverse().join("") || `<tr><td colspan="17" class="empty">No entries yet.</td></tr>`) + "</tbody>";
 }
 let editingId = null;
 function setupData() {
@@ -202,6 +207,12 @@ function setupData() {
 }
 
 // ───────────────────────── graph tab ─────────────────────────
+function fatTile(f) {
+  const parts = FAT_SOURCES.filter(k => f && f[k]).map(k => `${FAT_LABEL[k].split(" ")[0]} ${fmt(f[k].v)}%`);
+  if (!parts.length) return statTile("Body fat", "–", "no readings yet");
+  const main = FAT_SOURCES.find(k => f[k]);
+  return statTile("Body fat", `${fmt(f[main].v)}%`, parts.join(" · "));
+}
 function statTile(k, v, s = "") { return `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
 function renderStats() {
   const st = computeStats(store.entries, store.settings);
@@ -220,6 +231,8 @@ function renderStats() {
     statTile("BMI", st.bmi ? fmt(st.bmi) : "–", st.bmiCategory),
     statTile("Since first entry", `${signed(st.sinceStart)} kg`, `from ${fmt(st.firstWeight)} kg · ${fDate(st.firstDate)}`),
     statTile("Lowest / highest", `${fmt(st.lowest.w)} / ${fmt(st.highest.w)}`, `${fDate(st.lowest.t)} / ${fDate(st.highest.t)}`),
+    statTile("Waist / height", st.whtr ? fmt(st.whtr.v, 2) : "–", st.whtr ? (st.whtr.v < 0.5 ? "below 0.5 (healthy)" : "0.5 or above") + ` · ${fDate(st.whtr.t).slice(0, 6)}` : "needs a waist measurement"),
+    fatTile(st.fat),
     statTile("Workouts", `${st.workoutsWeek} <span class="muted" style="font-size:.9rem">this week</span>`, `${st.workoutsMonth} this month`),
   ];
   $("#statsGrid").innerHTML = tiles.join("");
@@ -319,13 +332,13 @@ function renderWeightChart(entries, [x0, x1]) {
 }
 
 function renderMeasCharts(entries, [x0, x1]) {
-  const s = store.settings; const show = { ...{ waist: true, hips: true, bicepsL: true, bicepsR: true }, ...(s.measShow || {}) };
+  const s = store.settings; const show = { waist: true, hips: true, neck: true, bicepsL: true, bicepsR: true, ...(s.measShow || {}) };
   const inR = entries.filter(e => { const t = tsToDate(e.ts).getTime(); return t >= x0 && t <= x1; });
   // checkboxes
   $("#measChecks").innerHTML = MEASURES.map(m => `<label class="check"><input type="checkbox" data-meas="${m}" ${show[m] ? "checked" : ""}>
      <span class="sw" style="background:${cssVar(MEAS_COLOR[m])}"></span>${MEAS_LABEL[m]}</label>`).join("");
   const sets = MEASURES.filter(m => show[m]).map(m => ({
-    label: MEAS_LABEL[m], data: inR.filter(e => e[m] !== null).map(e => ({ x: tsToDate(e.ts).getTime(), y: e[m] })),
+    label: MEAS_LABEL[m], data: inR.filter(e => e[m] != null).map(e => ({ x: tsToDate(e.ts).getTime(), y: e[m] })),
     borderColor: cssVar(MEAS_COLOR[m]), backgroundColor: cssVar(MEAS_COLOR[m]), borderWidth: 2, pointRadius: 4, pointHoverRadius: 6,
     pointBorderColor: cssVar("--surface"), pointBorderWidth: 1, tension: 0.2, spanGaps: true,
   })).filter(d => d.data.length);
@@ -334,23 +347,27 @@ function renderMeasCharts(entries, [x0, x1]) {
   $("#measChart").parentElement.hidden = !sets.length;
   if (sets.length) charts.meas = new Chart($("#measChart"), { type: "line", data: { datasets: sets }, options: baseOptions(x0, x1, " cm") });
 
-  const fat = inR.filter(e => e.fat !== null).map(e => ({ x: tsToDate(e.ts).getTime(), y: e.fat }));
+  const der = withDerived(entries, s).filter(e => { const t = tsToDate(e.ts).getTime(); return t >= x0 && t <= x1; });
+  const fatSets = FAT_SOURCES.map(k => ({
+    label: FAT_LABEL[k], data: der.filter(e => e[k] != null).map(e => ({ x: tsToDate(e.ts).getTime(), y: e[k] })),
+    borderColor: cssVar(FAT_COLOR[k]), backgroundColor: cssVar(FAT_COLOR[k]), borderWidth: 2, pointRadius: 4, pointHoverRadius: 6,
+    pointBorderColor: cssVar("--surface"), pointBorderWidth: 1, tension: 0.2, spanGaps: true, borderDash: k === "fatTape" ? [5, 4] : [],
+  })).filter(d => d.data.length);
   charts.fat?.destroy(); charts.fat = null;
-  $("#fatEmpty").hidden = !!fat.length; $("#fatChart").parentElement.hidden = !fat.length;
-  if (fat.length) {
-    const o = baseOptions(x0, x1, "%"); o.plugins.legend.display = false;
-    charts.fat = new Chart($("#fatChart"), { type: "line", data: { datasets: [{ label: "Body fat", data: fat, borderColor: cssVar("--c-fat"), backgroundColor: cssVar("--c-fat"),
-      borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: cssVar("--surface"), pointBorderWidth: 1, tension: 0.2 }] }, options: o });
+  $("#fatEmpty").hidden = !!fatSets.length; $("#fatChart").parentElement.hidden = !fatSets.length;
+  if (fatSets.length) {
+    const o = baseOptions(x0, x1, "%"); o.plugins.legend.display = fatSets.length > 1;
+    charts.fat = new Chart($("#fatChart"), { type: "line", data: { datasets: fatSets }, options: o });
   }
 }
 
 function renderWeekly(entries, [x0, x1]) {
-  const weeks = weeklySummary(entries).filter(w => { const t = new Date(w.week + "T00:00").getTime(); return t + 7 * DAY > x0 && t <= x1; });
-  const head = `<thead><tr><th>Week of</th><th>Avg weight</th><th>Change</th><th>Weigh-ins</th><th>Workouts</th><th>Waist</th><th>Hips</th><th>Biceps L</th><th>Biceps R</th><th>Fat %</th></tr></thead>`;
+  const weeks = weeklySummary(withDerived(entries, store.settings)).filter(w => { const t = new Date(w.week + "T00:00").getTime(); return t + 7 * DAY > x0 && t <= x1; });
+  const head = `<thead><tr><th>Week of</th><th>Avg weight</th><th>Change</th><th>Weigh-ins</th><th>Workouts</th><th>Waist</th><th>Hips</th><th>Neck</th><th>Biceps L</th><th>Biceps R</th><th>Fat gym</th><th>Fat home</th><th>Fat tape</th></tr></thead>`;
   const rows = weeks.map(w => `<tr><td>${fDate(new Date(w.week + "T00:00").getTime())}</td><td><b>${fmt(w.avg)}</b></td>
     <td class="${dirClass(w.change)}">${w.change === null ? "" : signed(w.change)}</td><td>${w.n || ""}</td><td>${w.workouts || ""}</td>
-    ${MEASURES.map(m => `<td>${fmt(w[m])}</td>`).join("")}<td>${fmt(w.fat)}</td></tr>`);
-  $("#weeklyTable").innerHTML = head + "<tbody>" + (rows.join("") || `<tr><td colspan="10" class="empty">No entries in this date range.</td></tr>`) + "</tbody>";
+    ${MEASURES.map(m => `<td>${fmt(w[m])}</td>`).join("")}<td>${fmt(w.fatGym)}</td><td>${fmt(w.fatHome)}</td><td>${fmt(w.fatTape)}</td></tr>`);
+  $("#weeklyTable").innerHTML = head + "<tbody>" + (rows.join("") || `<tr><td colspan="13" class="empty">No entries in this date range.</td></tr>`) + "</tbody>";
 }
 
 function renderGraph() {

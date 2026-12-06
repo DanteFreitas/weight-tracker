@@ -87,9 +87,12 @@ export class Store extends EventTarget {
   constructor(auth) {
     super();
     this.auth = auth; this.drive = new Drive(auth);
-    this.server = load(K.server, []);
-    this.pending = load(K.pending, []);
-    this.settings = { ...DEFAULT_SETTINGS, ...load(K.settings, {}) };
+    // migrate entries cached by v1 (single "fat" field = gym scale)
+    const mig = e => { if (e && "fat" in e) { const { fat, ...rest } = e; return { fatGym: fat, fatHome: null, neck: null, ...rest }; } return e; };
+    this.server = load(K.server, []).map(mig);
+    this.pending = load(K.pending, []).map(o => o.type === "upsert" ? { ...o, entry: mig(o.entry) } : o);
+    const ls = load(K.settings, {});
+    this.settings = { ...DEFAULT_SETTINGS, ...ls, measShow: { ...DEFAULT_SETTINGS.measShow, ...(ls.measShow || {}) } };
     this.settingsDirty = load("wt.settingsDirty", false);
     this.lastAdded = load(K.lastAdded, null);
     this.lastSync = load(K.lastSync, null);
@@ -178,7 +181,8 @@ export class Store extends EventTarget {
     if (f.exists) { try { remote = JSON.parse(f.text); } catch { remote = null; } }
     const localT = this.settings.updatedAt || 0, remoteT = (remote && remote.updatedAt) || 0;
     if (remote && remoteT > localT) {
-      this.settings = { ...DEFAULT_SETTINGS, ...remote }; this.settingsDirty = false;
+      this.settings = { ...DEFAULT_SETTINGS, ...remote, measShow: { ...DEFAULT_SETTINGS.measShow, ...(remote.measShow || {}) } };
+      this.settingsDirty = false;
       this._persist(); this._emit();
     } else if (!remote || (this.settingsDirty && localT > remoteT)) {
       await this.drive.write(CONFIG.settingsFile, JSON.stringify(this.settings, null, 2), f.exists ? f.etag : null, "application/json");
